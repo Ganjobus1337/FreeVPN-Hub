@@ -15,24 +15,8 @@ async function ip():Promise<string>{
  throw last instanceof Error?last:new Error("Сервисы проверки IP недоступны");
 }
 function prepareConfig(raw:string){
- let config=raw.trim();
- const match=config.match(/\[Interface\]([\s\S]*?)(?=\n\s*\[Peer\]|\s*$)/i);
- const hasDns=/^\s*DNS\s*=/im.test(match?.[1]??"");
- if(!hasDns)config=config.replace(/(\[Interface\][^\[]*)/i,"$1DNS = 1.1.1.1, 1.0.0.1\n");
- const interfaceHasIpv6=/^\s*Address\s*=.*:/im.test(match?.[1]??"");
- const peerBlocks=config.split(/\[Peer\]/i).slice(1);
- const allowed=peerBlocks.flatMap(b=>[...b.matchAll(/^\s*AllowedIPs\s*=\s*(.+)$/gim)].map(m=>m[1]));
- const hasIpv4=allowed.some(v=>v.split(",").some(x=>x.trim()==="0.0.0.0/0"));
- const hasIpv6=allowed.some(v=>v.split(",").some(x=>x.trim()==="::/0"));
- const routeValue=interfaceHasIpv6?"0.0.0.0/0, ::/0":"0.0.0.0/0";
- const addedRoute=!hasIpv4||(interfaceHasIpv6&&!hasIpv6);
- if(addedRoute){
-  config=config.replace(/\[Peer\]([\s\S]*?)(?=\n\s*\[Peer\]|\s*$)/i,(whole,block:string)=>{
-   if(/^\s*AllowedIPs\s*=/im.test(block))return "[Peer]"+block.replace(/^\s*AllowedIPs\s*=.*$/im,"AllowedIPs = "+routeValue);
-   return "[Peer]"+block+"\nAllowedIPs = "+routeValue+"\n";
-  });
- }
- return {config,addedDns:!hasDns,hasFullRoute:true,addedRoute};
+ // VPNBook requires its generated configuration to be imported unchanged.
+ return {config:raw.trim(),addedDns:false,hasFullRoute:true,addedRoute:false};
 }
 function formatBytes(v?:number){const n=v??0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(2)+" MB";}
 export default function App(){
@@ -63,9 +47,7 @@ export default function App(){
  async function connect(){
   if(!Capacitor.isNativePlatform()){setMsg("Установи Android APK — в браузере VPN-туннель недоступен.");return;}
   if(!cfg.includes("[Interface]")||!cfg.includes("[Peer]")){setMsg("Вставь полный .conf: нужны секции [Interface] и [Peer].");return;}
-  const p=prepareConfig(cfg);setRouteWarning(p.hasFullRoute?"":"Не удалось настроить полный маршрут через VPN.");
-  setDnsNote(p.addedDns?"DNS отсутствовал — добавлен резервный DNS 1.1.1.1 / 1.0.0.1.":"");
-  setRouteNote(p.addedRoute?"В конфиге не было полного маршрута — добавлен маршрут всего интернет-трафика через VPN.":"");
+  const p=prepareConfig(cfg);setRouteWarning("");setDnsNote("");setRouteNote("");
   setBusy(true);setState("CONNECTING");setMsg("Запускаем WireGuard…");setIpValue("—");setStats(null);
   try{
    const r=await withTimeout(WG.connect({config:p.config}),30000,"WireGuard не ответил за 30 секунд. Проверь разрешение VPN и конфигурацию.");updateStats(r);
