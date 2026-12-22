@@ -24,7 +24,7 @@ function prepareConfig(raw:string){
    const mtu=Number(currentMtu[1]);
    if(mtu>1280) config=config.replace(/^\s*MTU\s*=\s*\d+\s*$/im,"MTU = 1280");
  } else {
-   config=config.replace(/(\[Interface\][^\[]*)/i,"$1MTU = 1280\\n");
+   config=config.replace(/(\[Interface\][^\[]*)/i,"$1MTU = 1280\n");
  }
  return {config,addedDns:false,hasFullRoute:true,addedRoute:false};
 }
