@@ -57,6 +57,11 @@ jobs:
           if dep not in s:
               s=s.replace("dependencies {", "dependencies {\n    "+dep, 1)
           app.write_text(s)
+          variables=root/"variables.gradle"
+          if variables.exists():
+              v=variables.read_text()
+              v=v.replace("minSdkVersion = 23", "minSdkVersion = 24").replace("minSdkVersion = 22", "minSdkVersion = 24")
+              variables.write_text(v)
           root_build=root/"build.gradle"
           if root_build.exists():
               t=root_build.read_text()
