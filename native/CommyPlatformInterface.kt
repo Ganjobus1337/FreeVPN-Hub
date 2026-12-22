@@ -3,6 +3,11 @@ package app.freevpnhub.client
 import android.net.ConnectivityManager
 import android.os.Build
 import io.nekohasekai.libbox.ConnectionOwner
+import io.nekohasekai.libbox.BridgeOptions
+import io.nekohasekai.libbox.BridgeSession
+import io.nekohasekai.libbox.NeighborUpdateListener
+import io.nekohasekai.libbox.PlatformUser
+import io.nekohasekai.libbox.ShellSession
 import io.nekohasekai.libbox.InterfaceUpdateListener
 import io.nekohasekai.libbox.LocalDNSTransport
 import io.nekohasekai.libbox.NetworkInterfaceIterator
@@ -25,7 +30,6 @@ internal class CommyPlatformInterface(
         if (!service.protect(fd)) throw IllegalStateException("VpnService.protect($fd) failed")
     }
     override fun openTun(options: TunOptions): Int = service.openTun(options)
-    override fun useProcFS(): Boolean = false
 
     override fun findConnectionOwner(
         ipProtocol: Int, sourceAddress: String, sourcePort: Int,
@@ -53,8 +57,27 @@ internal class CommyPlatformInterface(
     override fun underNetworkExtension(): Boolean = false
     override fun includeAllNetworks(): Boolean = false
     override fun readWIFIState(): WIFIState? = null
-    override fun systemCertificates(): StringIterator = StringArray.EMPTY
     override fun localDNSTransport(): LocalDNSTransport = dns
     override fun clearDNSCache() = Unit
     override fun sendNotification(notification: io.nekohasekai.libbox.Notification) = Unit
+    override fun cancelNotification(identifier: String, typeID: Int) = Unit
+    override fun startNeighborMonitor(listener: NeighborUpdateListener) = Unit
+    override fun closeNeighborMonitor(listener: NeighborUpdateListener) = Unit
+    override fun registerMyInterface(name: String) = Unit
+    override fun usePlatformShell(): Boolean = false
+    override fun checkPlatformShell() { throw UnsupportedOperationException("Shell is not supported") }
+    override fun openShellSession(
+        user: PlatformUser, command: String, environ: StringIterator, term: String, rows: Int, cols: Int
+    ): ShellSession { throw UnsupportedOperationException("Shell is not supported") }
+    override fun lookupUser(username: String): PlatformUser {
+        throw UnsupportedOperationException("Shell is not supported")
+    }
+    override fun lookupSFTPServer(): String { throw UnsupportedOperationException("SFTP is not supported") }
+    override fun readSystemSSHHostKey(): String { throw UnsupportedOperationException("SSH is not supported") }
+    override fun tailscaleHostname(): String = android.os.Build.MODEL
+    override fun usePlatformBridge(): Boolean = false
+    override fun createBridge(options: BridgeOptions): BridgeSession {
+        throw UnsupportedOperationException("Bridge is not supported")
+    }
+    override fun underAppStore(): Boolean = false
 }
