@@ -26,15 +26,16 @@ jobs:
       - name: Add native VPN engines
         shell: bash
         run: |
+          mkdir -p android/app/src/main/java/app/freevpnhub/wireguard
+          cp native/WireGuardPlugin.java android/app/src/main/java/app/freevpnhub/wireguard/WireGuardPlugin.java
           mkdir -p android/app/src/main/java/app/freevpnhub/client
-          cp native/WireGuardPlugin.java android/app/src/main/java/app/freevpnhub/client/WireGuardPlugin.java
           cp native/SingBoxPlugin.java android/app/src/main/java/app/freevpnhub/client/SingBoxPlugin.java
           cp native/SingBoxVpnService.kt android/app/src/main/java/app/freevpnhub/client/SingBoxVpnService.kt
           cat > android/app/src/main/java/app/freevpnhub/client/MainActivity.java <<'EOF'
           package app.freevpnhub.client;
           import android.os.Bundle;
           import com.getcapacitor.BridgeActivity;
-          import app.freevpnhub.client.WireGuardPlugin;
+          import app.freevpnhub.wireguard.WireGuardPlugin;
           import app.freevpnhub.client.SingBoxPlugin;
           public class MainActivity extends BridgeActivity {
             @Override public void onCreate(Bundle savedInstanceState) {
