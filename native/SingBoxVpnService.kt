@@ -117,9 +117,15 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         for (address in options.getInet4Address().drain()) builder.addAddress(address.address, address.length)
         for (address in options.getInet6Address().drain()) builder.addAddress(address.address, address.length)
 
-        runCatching { options.getDNSServerAddress().getValue() }
-            .getOrNull()?.split("\n", ",", " ").orEmpty()
-            .filter { it.isNotBlank() }.forEach { runCatching { builder.addDnsServer(it) } }
+        val dnsBox = runCatching { options.getDNSServerAddress() }.getOrNull()
+        val dnsText = readStringBoxValue(dnsBox)
+        val dnsServers = dnsText?.split(Regex("[,\\s]+"))?.filter { it.isNotBlank() }.orEmpty()
+        if (dnsServers.isEmpty()) {
+            builder.addDnsServer("1.1.1.1")
+            builder.addDnsServer("8.8.8.8")
+        } else {
+            dnsServers.forEach { runCatching { builder.addDnsServer(it) } }
+        }
 
         if (options.getAutoRoute()) {
             for (route in options.getInet4RouteRange().drain()) builder.addRoute(route.address, route.length)
@@ -149,6 +155,17 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         tunDescriptor?.let { runCatching { it.close() } }
         tunDescriptor = descriptor
         return descriptor.fd
+    }
+
+    private fun readStringBoxValue(box: Any?): String? {
+        if (box == null) return null
+        val getter = box.javaClass.methods.firstOrNull { it.name == "getValue" && it.parameterCount == 0 }
+        if (getter != null) return runCatching { getter.invoke(box) as? String }.getOrNull()
+        val field = box.javaClass.declaredFields.firstOrNull { it.name == "value" } ?: return null
+        return runCatching {
+            field.isAccessible = true
+            field.get(box) as? String
+        }.getOrNull()
     }
 
     private fun stopEngine() {
