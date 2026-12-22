@@ -65,6 +65,9 @@ jobs:
           if "abiFilters" not in s and "defaultConfig {" in s:
               s=s.replace("defaultConfig {", "defaultConfig {\n        ndk { abiFilters 'arm64-v8a' }", 1)
           dep="implementation files('libs/libbox.aar')"
+          wgdep="implementation 'com.wireguard.android:tunnel:1.0.20260102'"
+          if wgdep not in s:
+              s=s.replace("dependencies {", "dependencies {\n    "+wgdep, 1)
           if dep not in s:
               s=s.replace("dependencies {", "dependencies {\n    "+dep, 1)
           app.write_text(s)
