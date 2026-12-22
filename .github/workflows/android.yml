@@ -31,6 +31,10 @@ jobs:
           mkdir -p android/app/src/main/java/app/freevpnhub/client
           cp native/SingBoxPlugin.java android/app/src/main/java/app/freevpnhub/client/SingBoxPlugin.java
           cp native/SingBoxVpnService.kt android/app/src/main/java/app/freevpnhub/client/SingBoxVpnService.kt
+          cp native/LibboxIterators.kt android/app/src/main/java/app/freevpnhub/client/LibboxIterators.kt
+          cp native/DefaultNetworkMonitor.kt android/app/src/main/java/app/freevpnhub/client/DefaultNetworkMonitor.kt
+          cp native/AndroidDnsTransport.kt android/app/src/main/java/app/freevpnhub/client/AndroidDnsTransport.kt
+          cp native/CommyPlatformInterface.kt android/app/src/main/java/app/freevpnhub/client/CommyPlatformInterface.kt
           cat > android/app/src/main/java/app/freevpnhub/client/MainActivity.java <<'EOF'
           package app.freevpnhub.client;
           import android.os.Bundle;
