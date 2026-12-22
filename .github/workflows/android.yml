@@ -35,6 +35,9 @@ jobs:
           cp native/DefaultNetworkMonitor.kt android/app/src/main/java/app/freevpnhub/client/DefaultNetworkMonitor.kt
           cp native/AndroidDnsTransport.kt android/app/src/main/java/app/freevpnhub/client/AndroidDnsTransport.kt
           cp native/CommyPlatformInterface.kt android/app/src/main/java/app/freevpnhub/client/CommyPlatformInterface.kt
+          mkdir -p android/app/libs
+          curl -fL --retry 3 --retry-delay 2 https://github.com/singbox-libbox/libbox-android/releases/download/1.14.10/libbox.aar -o android/app/libs/libbox.aar
+          echo "f5cc11c29327651560d78cb1d70d46625d9da042c72099148e97b1215eca0fa7  android/app/libs/libbox.aar" | sha256sum -c -
           cat > android/app/src/main/java/app/freevpnhub/client/MainActivity.java <<'EOF'
           package app.freevpnhub.client;
           import android.os.Bundle;
@@ -61,7 +64,7 @@ jobs:
           s=s.replace("minSdkVersion 23", "minSdkVersion 24").replace("minSdkVersion = 23", "minSdkVersion = 24")
           if "abiFilters" not in s and "defaultConfig {" in s:
               s=s.replace("defaultConfig {", "defaultConfig {\\n        ndk { abiFilters 'arm64-v8a' }", 1)
-          dep="implementation 'com.github.singbox-libbox:libbox-android:1.14.10'"
+          dep="implementation files('libs/libbox.aar')"
           if dep not in s:
               s=s.replace("dependencies {", "dependencies {\n    "+dep, 1)
           app.write_text(s)
@@ -70,23 +73,6 @@ jobs:
               v=variables.read_text()
               v=v.replace("minSdkVersion = 23", "minSdkVersion = 24").replace("minSdkVersion = 22", "minSdkVersion = 24")
               variables.write_text(v)
-          settings=root/"settings.gradle"
-          settings_has_repos=False
-          if settings.exists():
-              st=settings.read_text()
-              if "jitpack.io" not in st and "dependencyResolutionManagement" in st:
-                  idx=st.index("dependencyResolutionManagement")
-                  pos=st.index("repositories {", idx)
-                  end=pos+len("repositories {")
-                  st=st[:end]+"\n        maven { url 'https://jitpack.io' }"+st[end:]
-                  settings.write_text(st)
-                  settings_has_repos=True
-          root_build=root/"build.gradle"
-          if root_build.exists() and not settings_has_repos:
-              t=root_build.read_text()
-              if "jitpack.io" not in t:
-                  t += "\nallprojects { repositories { maven { url 'https://jitpack.io' } } }\n"
-              root_build.write_text(t)
           manifest=root/"app/src/main/AndroidManifest.xml"
           m=manifest.read_text()
           if "FOREGROUND_SERVICE_SYSTEM_EXEMPTED" not in m:
