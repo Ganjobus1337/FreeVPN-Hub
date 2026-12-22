@@ -25,8 +25,8 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         const val ACTION_START = "app.freevpnhub.client.SINGBOX_START"
         const val ACTION_STOP = "app.freevpnhub.client.SINGBOX_STOP"
         const val EXTRA_CONFIG = "singbox_config"
-        @Volatile var running = false
-        @Volatile var lastError: String? = null
+        @JvmField @Volatile var running = false
+        @JvmField @Volatile var lastError: String? = null
         @Volatile private var setupComplete = false
     }
 
