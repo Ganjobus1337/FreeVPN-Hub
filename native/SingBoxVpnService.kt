@@ -117,7 +117,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         for (address in options.getInet4Address().drain()) builder.addAddress(address.address, address.length)
         for (address in options.getInet6Address().drain()) builder.addAddress(address.address, address.length)
 
-        runCatching { options.getDNSServerAddress().value }
+        runCatching { options.getDNSServerAddress().getValue() }
             .getOrNull()?.split("\n", ",", " ").orEmpty()
             .filter { it.isNotBlank() }.forEach { runCatching { builder.addDnsServer(it) } }
 
@@ -181,4 +181,6 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     }
     override fun setSystemProxyEnabled(enabled: Boolean) = Unit
     override fun writeDebugMessage(message: String) { Log.d("FreeVPN-SingBox", message) }
+    override fun triggerNativeCrash() = Unit
+    override fun connectSSHAgent(): Int = -1
 }
