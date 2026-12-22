@@ -106,9 +106,13 @@ export default function App(){
    const config=buildRealityConfig(vless);
    await SB.connect({config:JSON.stringify(config)});
    setSbState("STARTING");setSbMsg("Движок sing-box запускается. Проверяю состояние…");
-   await new Promise(resolve=>setTimeout(resolve,2500));
-   const status=await SB.status();setSbState(status.state==="UP"?"UP":"DOWN");
-   setSbMsg(status.state==="UP"?"sing-box запущен. Теперь проверь открытие сайтов.":(status.error||"Сервис запущен, но туннель ещё не подтвердил работу."));
+   let status=await SB.status();
+   for(let i=0;i<8&&status.state!=="UP"&&!status.error;i++){await new Promise(resolve=>setTimeout(resolve,1000));status=await SB.status();}
+   setSbState(status.state==="UP"?"UP":"DOWN");
+   if(status.state==="UP"){
+    try{const externalIp=await ip();setIpValue(externalIp);setSbMsg("sing-box активен. Внешний IP: "+externalIp);}
+    catch{setSbMsg("sing-box активен, но проверка внешнего IP не прошла. Туннель ещё нужно проверить по фактической загрузке сайтов.");}
+   }else setSbMsg(status.error||"Сервис не подтвердил запуск VPN-туннеля.");
   }catch(e){setSbState("DOWN");setSbMsg(e instanceof Error?e.message:"Ошибка запуска sing-box");}
   finally{setSbBusy(false);}
  }
