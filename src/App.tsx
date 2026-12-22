@@ -15,8 +15,18 @@ async function ip():Promise<string>{
  throw last instanceof Error?last:new Error("Сервисы проверки IP недоступны");
 }
 function prepareConfig(raw:string){
- // VPNBook requires its generated configuration to be imported unchanged.
- return {config:raw.trim(),addedDns:false,hasFullRoute:true,addedRoute:false};
+ // Keep VPNBook keys, peer, endpoint, DNS and AllowedIPs intact.
+ // Clamp an explicitly oversized MTU; GoBackend's fallback is already 1280.
+ let config=raw.trim();
+ const interfaceMatch=config.match(/\[Interface\]([\s\S]*?)(?=\n\s*\[Peer\]|\s*$)/i);
+ const currentMtu=interfaceMatch?.[1].match(/^\s*MTU\s*=\s*(\d+)\s*$/im);
+ if(currentMtu){
+   const mtu=Number(currentMtu[1]);
+   if(mtu>1280) config=config.replace(/^\s*MTU\s*=\s*\d+\s*$/im,"MTU = 1280");
+ } else {
+   config=config.replace(/(\[Interface\][^\[]*)/i,"$1MTU = 1280\\n");
+ }
+ return {config,addedDns:false,hasFullRoute:true,addedRoute:false};
 }
 function formatBytes(v?:number){const n=v??0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(2)+" MB";}
 export default function App(){
