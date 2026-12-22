@@ -84,7 +84,7 @@ jobs:
           manifest=root/"app/src/main/AndroidManifest.xml"
           m=manifest.read_text()
           if "FOREGROUND_SERVICE_SYSTEM_EXEMPTED" not in m:
-              m=m.replace("<application", '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n<application', 1)
+              m=m.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n<application', 1)
           service='''        <service
               android:name="app.freevpnhub.client.SingBoxVpnService"
               android:permission="android.permission.BIND_VPN_SERVICE"
