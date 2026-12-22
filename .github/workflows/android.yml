@@ -67,8 +67,6 @@ jobs:
           root_build=root/"build.gradle"
           if root_build.exists():
               t=root_build.read_text()
-              if "kotlin-gradle-plugin" not in t:
-                  t=t.replace("dependencies {", "dependencies {\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0'", 1)
               if "jitpack.io" not in t:
                   t += "\nallprojects { repositories { maven { url 'https://jitpack.io' } } }\n"
               root_build.write_text(t)
