@@ -5,6 +5,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
 import android.net.IpPrefix
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
@@ -26,6 +28,8 @@ class SingBoxVpnService : VpnService(), PlatformInterface, CommandServerHandler 
     private var commandServer: CommandServer? = null
     private var tunDescriptor: ParcelFileDescriptor? = null
     private var currentConfig: String? = null
+    private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
+    private var interfaceListener: InterfaceUpdateListenerRef? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -164,8 +168,35 @@ class SingBoxVpnService : VpnService(), PlatformInterface, CommandServerHandler 
     override fun autoDetectInterfaceControl(fd: Int) { if (!protect(fd)) error("Не удалось исключить сокет VPN из туннеля") }
     override fun findConnectionOwner(ipProtocol: Int, sourceAddress: String, sourcePort: Int, destinationAddress: String, destinationPort: Int) =
         ConnectionOwner(-1, "", "", emptyList(), emptyList())
-    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {}
-    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) { listener?.close() }
+    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
+        interfaceListener = listener
+        val manager = getSystemService(ConnectivityManager::class.java)
+        fun update(network: Network?) {
+            try {
+                val name = network?.let { manager.getLinkProperties(it)?.interfaceName }.orEmpty()
+                val index = if (name.isBlank()) -1 else (JNetworkInterface.getByName(name)?.index ?: -1)
+                listener?.updateDefaultInterface(name, index, false, false)
+            } catch (e: Exception) {
+                Log.w("FreeVPN-SingBox", "Default network update failed", e)
+            }
+        }
+        update(manager.activeNetwork)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { update(network) }
+            override fun onLost(network: Network) { update(manager.activeNetwork) }
+        }
+        defaultNetworkCallback = callback
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+            .onFailure { Log.w("FreeVPN-SingBox", "Cannot monitor default network", it) }
+    }
+    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
+        defaultNetworkCallback?.let { callback ->
+            runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(callback) }
+        }
+        defaultNetworkCallback = null
+        interfaceListener = null
+        listener?.close()
+    }
 
     override fun getInterfaces(): List<io.nekohasekai.libbox.NetworkInterface> {
         val result = mutableListOf<io.nekohasekai.libbox.NetworkInterface>()
