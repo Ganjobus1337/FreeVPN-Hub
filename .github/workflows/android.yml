@@ -1,0 +1,66 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm install
+      - name: Build web app
+        run: npm run build
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Add WireGuard native plugin
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/java/app/freevpnhub/wireguard
+          cp native/WireGuardPlugin.java android/app/src/main/java/app/freevpnhub/wireguard/WireGuardPlugin.java
+          mkdir -p android/app/src/main/java/app/freevpnhub/client
+          cat > android/app/src/main/java/app/freevpnhub/client/MainActivity.java <<'EOF'
+          package app.freevpnhub.client;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          import app.freevpnhub.wireguard.WireGuardPlugin;
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              registerPlugin(WireGuardPlugin.class);
+              super.onCreate(savedInstanceState);
+            }
+          }
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("android/app/build.gradle")
+          s=p.read_text()
+          dep='implementation "com.wireguard.android:tunnel:1.0.20260102"'
+          if dep not in s:
+              s=s.replace("dependencies {", "dependencies {\n    "+dep, 1)
+          p.write_text(s)
+          PY
+      - name: Sync Capacitor
+        run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreeVPN-Hub-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
