@@ -23,33 +23,62 @@ jobs:
         run: npm run build
       - name: Generate Android project
         run: npx cap add android
-      - name: Add WireGuard native plugin
+      - name: Add native VPN engines
         shell: bash
         run: |
-          mkdir -p android/app/src/main/java/app/freevpnhub/wireguard
-          cp native/WireGuardPlugin.java android/app/src/main/java/app/freevpnhub/wireguard/WireGuardPlugin.java
           mkdir -p android/app/src/main/java/app/freevpnhub/client
+          cp native/WireGuardPlugin.java android/app/src/main/java/app/freevpnhub/client/WireGuardPlugin.java
+          cp native/SingBoxPlugin.java android/app/src/main/java/app/freevpnhub/client/SingBoxPlugin.java
+          cp native/SingBoxVpnService.kt android/app/src/main/java/app/freevpnhub/client/SingBoxVpnService.kt
           cat > android/app/src/main/java/app/freevpnhub/client/MainActivity.java <<'EOF'
           package app.freevpnhub.client;
           import android.os.Bundle;
           import com.getcapacitor.BridgeActivity;
-          import app.freevpnhub.wireguard.WireGuardPlugin;
+          import app.freevpnhub.client.WireGuardPlugin;
+          import app.freevpnhub.client.SingBoxPlugin;
           public class MainActivity extends BridgeActivity {
-            @Override
-            public void onCreate(Bundle savedInstanceState) {
+            @Override public void onCreate(Bundle savedInstanceState) {
               registerPlugin(WireGuardPlugin.class);
+              registerPlugin(SingBoxPlugin.class);
               super.onCreate(savedInstanceState);
             }
           }
           EOF
           python3 - <<'PY'
           from pathlib import Path
-          p=Path("android/app/build.gradle")
-          s=p.read_text()
-          dep='implementation "com.wireguard.android:tunnel:1.0.20260102"'
+          root=Path("android")
+          app=root/"app/build.gradle"
+          s=app.read_text()
+          if "org.jetbrains.kotlin.android" not in s:
+              s=s.replace("apply plugin: 'com.android.application'", "apply plugin: 'com.android.application'\napply plugin: 'org.jetbrains.kotlin.android'")
+          s=s.replace("minSdkVersion 23", "minSdkVersion 24").replace("minSdkVersion = 23", "minSdkVersion = 24")
+          dep="implementation 'com.github.singbox-libbox:libbox-android:1.14.10'"
           if dep not in s:
               s=s.replace("dependencies {", "dependencies {\n    "+dep, 1)
-          p.write_text(s)
+          app.write_text(s)
+          root_build=root/"build.gradle"
+          if root_build.exists():
+              t=root_build.read_text()
+              if "kotlin-gradle-plugin" not in t:
+                  t=t.replace("dependencies {", "dependencies {\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0'", 1)
+              if "jitpack.io" not in t:
+                  t += "\nallprojects { repositories { maven { url 'https://jitpack.io' } } }\n"
+              root_build.write_text(t)
+          manifest=root/"app/src/main/AndroidManifest.xml"
+          m=manifest.read_text()
+          if "FOREGROUND_SERVICE_SYSTEM_EXEMPTED" not in m:
+              m=m.replace("<application", '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n<application', 1)
+          service='''        <service
+              android:name="app.freevpnhub.client.SingBoxVpnService"
+              android:permission="android.permission.BIND_VPN_SERVICE"
+              android:exported="false"
+              android:foregroundServiceType="systemExempted">
+              <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
+          </service>
+          '''
+          if "SingBoxVpnService" not in m:
+              m=m.replace("</application>", service+"</application>")
+          manifest.write_text(m)
           PY
       - name: Sync Capacitor
         run: npx cap sync android
