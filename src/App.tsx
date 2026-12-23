@@ -25,7 +25,7 @@ function buildRealityConfig(raw:string){
  if(transport==="ws") outbound.transport={type:"ws",path:p.get("path")||"/",headers:p.get("host")?{Host:p.get("host")} : {}};
  else if(transport==="grpc") outbound.transport={type:"grpc",service_name:p.get("serviceName")||p.get("service_name")||""};
  else if(transport!=="tcp") throw new Error("Пока поддерживаются Reality TCP, WS и gRPC.");
- return {log:{level:"warn"},dns:{servers:[{tag:"remote-dns",address:"https://1.1.1.1/dns-query",detour:"proxy"}],final:"remote-dns",strategy:"prefer_ipv4"},inbounds:[{type:"tun",tag:"tun-in",interface_name:"tun0",address:["172.19.0.1/30","fdfe:dcba:9876::1/126"],mtu:1400,auto_route:true,strict_route:true,stack:"mixed"}],outbounds:[outbound,{type:"direct",tag:"direct"}],route:{auto_detect_interface:true,final:"proxy"}};
+ return {log:{level:"warn"},dns:{servers:[{type:"https",tag:"remote-dns",server:"1.1.1.1",server_port:443,path:"/dns-query",detour:"proxy"}],final:"remote-dns",strategy:"prefer_ipv4"},inbounds:[{type:"tun",tag:"tun-in",interface_name:"tun0",address:["172.19.0.1/30","fdfe:dcba:9876::1/126"],mtu:1400,auto_route:true,strict_route:true,stack:"mixed"}],outbounds:[outbound,{type:"direct",tag:"direct"}],route:{auto_detect_interface:true,final:"proxy"}};
 }
 
 function withTimeout<T>(promise:Promise<T>,ms:number,message:string):Promise<T>{
