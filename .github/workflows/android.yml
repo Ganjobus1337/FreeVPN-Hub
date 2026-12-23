@@ -23,31 +23,29 @@ jobs:
         run: npm run build
       - name: Generate Android project
         run: npx cap add android
-      - name: Add native VPN engines
+      - name: Install official Xray engine
         shell: bash
         run: |
-          mkdir -p android/app/src/main/java/app/freevpnhub/wireguard
-          cp native/WireGuardPlugin.java android/app/src/main/java/app/freevpnhub/wireguard/WireGuardPlugin.java
-          mkdir -p android/app/src/main/java/app/freevpnhub/client
-          cp native/SingBoxPlugin.java android/app/src/main/java/app/freevpnhub/client/SingBoxPlugin.java
-          cp native/SingBoxVpnService.kt android/app/src/main/java/app/freevpnhub/client/SingBoxVpnService.kt
-          cp native/LibboxIterators.kt android/app/src/main/java/app/freevpnhub/client/LibboxIterators.kt
-          cp native/DefaultNetworkMonitor.kt android/app/src/main/java/app/freevpnhub/client/DefaultNetworkMonitor.kt
-          cp native/AndroidDnsTransport.kt android/app/src/main/java/app/freevpnhub/client/AndroidDnsTransport.kt
-          cp native/CommyPlatformInterface.kt android/app/src/main/java/app/freevpnhub/client/CommyPlatformInterface.kt
           mkdir -p android/app/libs
-          curl -fL --retry 3 --retry-delay 2 https://github.com/singbox-libbox/libbox-android/releases/download/1.14.10/libbox.aar -o android/app/libs/libbox.aar
-          echo "f5cc11c29327651560d78cb1d70d46625d9da042c72099148e97b1215eca0fa7  android/app/libs/libbox.aar" | sha256sum -c -
+          curl -fL --retry 3 --retry-delay 2 https://github.com/XTLS/libXray/releases/download/v26.12.22/libxray-android.zip -o /tmp/libxray-android.zip
+          AAR="$(unzip -Z1 /tmp/libxray-android.zip | grep -iE '(^|/)libxray\.aar$' | head -n1)"
+          test -n "$AAR"
+          unzip -p /tmp/libxray-android.zip "$AAR" > android/app/libs/libXray.aar
+          test -s android/app/libs/libXray.aar
+          unzip -l /tmp/libxray-android.zip | head -40
+      - name: Add native VPN service
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/java/app/freevpnhub/client
+          cp native/XrayPlugin.java android/app/src/main/java/app/freevpnhub/client/XrayPlugin.java
+          cp native/XrayVpnService.kt android/app/src/main/java/app/freevpnhub/client/XrayVpnService.kt
           cat > android/app/src/main/java/app/freevpnhub/client/MainActivity.java <<'EOF'
           package app.freevpnhub.client;
           import android.os.Bundle;
           import com.getcapacitor.BridgeActivity;
-          import app.freevpnhub.wireguard.WireGuardPlugin;
-          import app.freevpnhub.client.SingBoxPlugin;
           public class MainActivity extends BridgeActivity {
             @Override public void onCreate(Bundle savedInstanceState) {
-              registerPlugin(WireGuardPlugin.class);
-              registerPlugin(SingBoxPlugin.class);
+              registerPlugin(XrayPlugin.class);
               super.onCreate(savedInstanceState);
             }
           }
@@ -57,38 +55,38 @@ jobs:
           root=Path("android")
           app=root/"app/build.gradle"
           s=app.read_text()
-          # Capacitor's Android template already provides the Kotlin plugin; do not apply it twice.
-          s=s.replace("\napply plugin: 'org.jetbrains.kotlin.android'", "").replace("apply plugin: 'org.jetbrains.kotlin.android'\n", "")
+          s=s.replace("\\napply plugin: 'org.jetbrains.kotlin.android'", "").replace("apply plugin: 'org.jetbrains.kotlin.android'\\n", "")
           if "compileSdkVersion" not in s and "compileSdk " not in s:
-              s=s.replace("android {", "android {\n    compileSdkVersion 36", 1)
+              s=s.replace("android {", "android {\\n    compileSdkVersion 36", 1)
           s=s.replace("minSdkVersion 23", "minSdkVersion 24").replace("minSdkVersion = 23", "minSdkVersion = 24")
           if "abiFilters" not in s and "defaultConfig {" in s:
-              s=s.replace("defaultConfig {", "defaultConfig {\n        ndk { abiFilters 'arm64-v8a' }", 1)
-          dep="implementation files('libs/libbox.aar')"
-          wgdep="implementation 'com.wireguard.android:tunnel:1.0.20260102'"
-          if wgdep not in s:
-              s=s.replace("dependencies {", "dependencies {\n    "+wgdep, 1)
+              s=s.replace("defaultConfig {", "defaultConfig {\\n        ndk { abiFilters 'arm64-v8a' }", 1)
+          dep="implementation files('libs/libXray.aar')"
           if dep not in s:
-              s=s.replace("dependencies {", "dependencies {\n    "+dep, 1)
+              s=s.replace("dependencies {", "dependencies {\\n    "+dep, 1)
           app.write_text(s)
           variables=root/"variables.gradle"
           if variables.exists():
-              v=variables.read_text()
-              v=v.replace("minSdkVersion = 23", "minSdkVersion = 24").replace("minSdkVersion = 22", "minSdkVersion = 24")
+              v=variables.read_text().replace("minSdkVersion = 23", "minSdkVersion = 24").replace("minSdkVersion = 22", "minSdkVersion = 24")
               variables.write_text(v)
           manifest=root/"app/src/main/AndroidManifest.xml"
           m=manifest.read_text()
-          if "FOREGROUND_SERVICE_SYSTEM_EXEMPTED" not in m:
-              m=m.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n<application', 1)
+          permissions='''<uses-permission android:name="android.permission.INTERNET" />
+          <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+          <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+          <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+          <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'''
+          if "android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" not in m:
+              m=m.replace("<application", permissions+"\\n<application", 1)
           service='''        <service
-              android:name="app.freevpnhub.client.SingBoxVpnService"
+              android:name="app.freevpnhub.client.XrayVpnService"
               android:permission="android.permission.BIND_VPN_SERVICE"
               android:exported="false"
               android:foregroundServiceType="systemExempted">
               <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
           </service>
           '''
-          if "SingBoxVpnService" not in m:
+          if "XrayVpnService" not in m:
               m=m.replace("</application>", service+"</application>")
           manifest.write_text(m)
           PY
