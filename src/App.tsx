@@ -78,7 +78,6 @@ function buildXrayConfig(raw: string): string {
         name: "tun0",
         mtu: 1400,
         gateway: ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
-        autoOutboundsInterface: "auto"
       }
     }],
     outbounds: [
