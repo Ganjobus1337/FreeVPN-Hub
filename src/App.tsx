@@ -85,7 +85,7 @@ function buildXrayConfig(raw: string): string {
       {
         tag: "proxy",
         protocol: "vless",
-        settings: { vnext: [{ address: server, port: serverPort, users: [user] }] },
+        settings: { address: server, port: serverPort, id: uuid, encryption: "none", ...(user.flow ? { flow: user.flow } : {}) },
         streamSettings: stream
       },
       { tag: "direct", protocol: "freedom", settings: {} },
