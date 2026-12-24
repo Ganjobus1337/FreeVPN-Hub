@@ -70,6 +70,12 @@ function buildXrayConfig(raw: string): string {
 
   const config = {
     log: { loglevel: "warning" },
+    dns: {
+      queryStrategy: "UseIPv4",
+      servers: [
+        { address: "https://1.1.1.1/dns-query", tag: "remote-doh", queryStrategy: "UseIPv4" }
+      ]
+    },
     inbounds: [{
       tag: "tun-in",
       port: 0,
@@ -82,6 +88,13 @@ function buildXrayConfig(raw: string): string {
     }],
     outbounds: [
       {
+        tag: "dns-out",
+        protocol: "dns",
+        settings: {
+          rules: [{ action: "hijack" }]
+        }
+      },
+      {
         tag: "proxy",
         protocol: "vless",
         settings: { address: server, port: serverPort, id: uuid, encryption: "none", ...(user.flow ? { flow: user.flow } : {}) },
@@ -92,7 +105,11 @@ function buildXrayConfig(raw: string): string {
     ],
     routing: {
       domainStrategy: "AsIs",
-      rules: [{ type: "field", inboundTag: ["tun-in"], outboundTag: "proxy" }]
+      rules: [
+        { type: "field", inboundTag: ["tun-in"], port: "53", outboundTag: "dns-out" },
+        { type: "field", inboundTag: ["remote-doh"], outboundTag: "proxy" },
+        { type: "field", inboundTag: ["tun-in"], outboundTag: "proxy" }
+      ]
     }
   };
   return JSON.stringify(config);
